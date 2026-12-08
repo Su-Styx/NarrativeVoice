@@ -23,6 +23,7 @@ Note that design limitations are listed below each item
 The hardware this project was run on is an AMD-BC250, a 16gb VRAM APU chip repurposed from an obsolete bitcoin mining operation. 
 The hardware lacks rocm support, is based on the cyan skillfish architecture and uses Vulkan. 
 The APU was allocated into 8gb VRAM and 8gb system memory, a swap file of 23 gb was configured but I don't think it was ever used. 
+When running the docker model using the Qwen3:14b model, system instability became a challenge, resolved by increasing dedicated vram to 12gb. 
 
 ### LLM Models
 The docker composition relies on an Ollama loopback interface open on port 11434, on the Arch system this was tested on, required a firewall exception.

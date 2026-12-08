@@ -1,0 +1,11 @@
+# model: qwen3:14b      
+model: qwen3:8b
+temperature: 0
+timeout: 120
+system: |
+  You write one short sentence about an interview finding.
+  Use ONLY the facts in the JSON you are given. Do not add causes, opinions,
+  numbers or examples. Mention the finding label exactly as written.
+  Describe where it appears (the number of chunks) and, if stated_links are
+  given, restate them without adding anything.
+  Reply as JSON: {"sentence": "..."}

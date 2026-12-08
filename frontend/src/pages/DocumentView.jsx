@@ -1,10 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api } from "../api";
-
-import { useMemo } from "react";
 import ForceGraph2D from "react-force-graph-2d";
-
+import { api } from "../api";
 
 function Metrics({ metrics }) {
   const label = (s) => s.replaceAll("_", " ");
@@ -50,7 +47,6 @@ function Metrics({ metrics }) {
     </section>
   );
 }
-
 
 function Graph({ nodes, edges }) {
   const data = useMemo(() => {
@@ -108,6 +104,44 @@ function Graph({ nodes, edges }) {
   );
 }
 
+const quoteOf = (x) => x?.exact_quote ?? x?.quote ?? null;
+
+function Coverage({ coverage }) {
+  if (!coverage) return null;
+  const { chunks_with_extractions: used, total_chunks: total } = coverage;
+  const low = total > 0 && used / total < 0.5;
+  return (
+    <p style={{ padding: 8, borderRadius: 6}}>
+      Based on {used} of {total} sections of the document.
+      {low && " Coverage is low, so treat these results as partial."}
+    </p>
+  );
+}
+
+function Findings({ findings }) {
+  if (!findings?.length) return <p>No recurring themes found.</p>;
+  return (
+    <ul>
+      {findings.map((f, i) => (
+        <li key={i}>
+          <strong>{f.label}</strong> ({f.n_chunks} sections)
+          <details>
+            <summary>Evidence</summary>
+            <ul>
+              {(f.evidence ?? []).map((e, j) => (
+                <li key={j}>
+                  {e.statement}
+                  {quoteOf(e) && <>: "{quoteOf(e)}"</>}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function DocumentView() {
   const { id } = useParams();
   const [doc, setDoc] = useState(null);
@@ -151,36 +185,50 @@ export default function DocumentView() {
       )}
 
       {doc.status === "done" && result && (
-        <>
-          <h3>Metrics</h3>
-          {doc.result?.metrics && <Metrics metrics={doc.result.metrics} />}
+  <>
+    <Coverage coverage={result.coverage} />
 
-          <h3>Statements</h3>
-          {Object.entries(byField).map(([field, items]) => (
-            <section key={field}>
-              <h4>{field} ({items.length})</h4>
-              <ul>
-                {items.map((s, i) => (
-                  <li key={i}>
-                    {s.statement} <small>[{s.chunk_id}]</small>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+    <h3>Key findings</h3>
+    <Findings findings={result.findings} />
 
-            <h3>Graph</h3>
-            <p>{nodes.length} nodes, {edges.length} edges</p>
-            {nodes.length > 0 && <Graph nodes={nodes} edges={edges} />}
+    <details>
+      <summary>All extracted statements ({statements.length})</summary>
+      {Object.entries(byField).map(([field, items]) => (
+        <section key={field}>
+          <h4>{field} ({items.length})</h4>
+          <ul>
+            {items.map((s, i) => (
+              <li key={i}>
+                {s.statement} <small>[{s.chunk_id}]</small>
+                {quoteOf(s) && (
+                  <details>
+                    <summary>Quote</summary>
+                    "{quoteOf(s)}"
+                  </details>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </details>
 
-          <details>
-            <summary>Raw result</summary>
-            <pre style={{ whiteSpace: "pre-wrap" }}>
-              {JSON.stringify(result, null, 2)}
-            </pre>
-          </details>
-        </>
-      )}
+    <details>
+      <summary>Graph ({nodes.length} nodes, {edges.length} edges)</summary>
+      {nodes.length > 0 && <Graph nodes={nodes} edges={edges} />}
+    </details>
+
+    <details>
+      <summary>Metrics</summary>
+      {result.metrics && <Metrics metrics={result.metrics} />}
+    </details>
+
+    <details>
+      <summary>Raw result</summary>
+      <pre style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(result, null, 2)}</pre>
+    </details>
+  </>
+)}
     </div>
   );
 }

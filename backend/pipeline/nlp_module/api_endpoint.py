@@ -3,7 +3,10 @@
 import json
 import subprocess
 import sys
+import os
 from pathlib import Path
+from .summary_processing.findings import build_findings
+from .summary_processing.summarise import add_summaries
 
 
 from .dataframe_processing.chunk_parse import load_chunk_dataframe
@@ -32,6 +35,31 @@ def resolve(path) -> Path:
 #     'output': 'data_repo/'
 # }
 
+
+def count_total_chunks(extr_out) -> int:
+    return len([p for p in Path(extr_out).glob("*.json") if p.name != "result.json"])
+
+
+
+
+def build_result(df, nodes, edges, total_chunks=None) -> dict:
+    G = to_graph(nodes, edges)
+    return {
+        "metrics": compute_metrics(df),
+        "coverage": {
+            "chunks_with_extractions": int(df["chunk_id"].nunique()),
+            "total_chunks": total_chunks,
+        },
+        "findings": build_findings(df),
+        "graph": {
+            "nodes": [
+                {"id": n, "type": d["type"], "n_chunks": d["n_chunks"], "degree": G.degree(n)}
+                for n, d in G.nodes(data=True)
+            ],
+            "edges": edges.to_dict(orient="records"),
+        },
+        "statements": df.to_dict(orient="records"),
+    }
 
 
 def run_step(name: str, command: list):
@@ -67,14 +95,23 @@ def run_pipeline(v: dict) -> dict:
     df = load_chunk_dataframe(extr_out)
     nodes = build_nodes(df)
     edges = build_edges(nodes)
-    return build_result(df, nodes, edges)
+    result = build_result(df, nodes, edges, total_chunks=count_total_chunks(extr_out))
+    if os.environ.get("NV_SUMMARY") == "1":
+        result["summary_status"] = add_summaries(result["findings"])
+    return result
 
 
 
-def build_result(df, nodes, edges) -> dict:
+
+def build_result(df, nodes, edges, total_chunks=None) -> dict:
     G = to_graph(nodes, edges)
     return {
         "metrics": compute_metrics(df),
+        "coverage": {
+            "chunks_with_extractions": int(df["chunk_id"].nunique()),
+            "total_chunks": total_chunks,
+        },
+        "findings": build_findings(df),
         "graph": {
             "nodes": [
                 {"id": n, "type": d["type"], "n_chunks": d["n_chunks"], "degree": G.degree(n)}
